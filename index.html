@@ -3,329 +3,478 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f172a">
+<meta name="theme-color" content="#070b16">
 <title>Face Finder</title>
 <style>
-:root {
-  --bg: #0f172a; --card: #1e293b; --line: #334155; --text: #e2e8f0; --muted: #94a3b8;
-  --accent: #38bdf8; --accent-ink: #082f49; --good: #4ade80;
+:root{
+  --bg:#070b16; --glass:rgba(255,255,255,.06); --glass-2:rgba(255,255,255,.1); --line:rgba(255,255,255,.12);
+  --text:#eaf0ff; --muted:#93a1c4; --a:#38d5ff; --b:#8b5cf6; --c:#ff5cc8; --good:#4ade80; --warn:#fbbf24;
+  --grad:linear-gradient(135deg,var(--a),var(--b) 60%,var(--c));
+  --radius:20px;
 }
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; background: var(--bg); color: var(--text);
-  font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-header { padding: calc(14px + env(safe-area-inset-top)) 16px 8px; text-align: center; }
-h1 { margin: 0; font-size: 1.4rem; }
-.status { margin: 4px 0 0; color: var(--muted); font-size: .85rem; min-height: 1.2em; }
-.status.err { color: #f87171; }
-main { max-width: 960px; margin: 0 auto; padding: 8px 12px calc(32px + env(safe-area-inset-bottom)); }
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg);min-height:100%}
+body{margin:0;min-height:100vh;background:transparent;color:var(--text);
+  font:16px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit}
 
-.capture { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 8px 0 14px; }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer;
-  min-height: 46px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--line);
-  background: var(--card); color: var(--text); font: inherit; font-weight: 600; }
-.btn svg { width: 20px; height: 20px; fill: currentColor; }
-.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-.btn.small { min-height: 38px; padding: 0 12px; font-size: .9rem; }
-.btn.disabled, .btn[aria-disabled="true"] { opacity: .45; pointer-events: none; }
-.btn:active { transform: scale(.98); }
+/* ---------- background ---------- */
+.bg{position:fixed;inset:0;z-index:-1;overflow:hidden;background:radial-gradient(120% 80% at 50% -10%,#14204a 0%,var(--bg) 60%)}
+.blob{position:absolute;width:80vmax;height:80vmax;border-radius:50%;opacity:.55;animation:drift 22s ease-in-out infinite alternate}
+.blob.b1{background:radial-gradient(closest-side,rgba(37,99,235,.65),transparent);left:-35vmax;top:-30vmax}
+.blob.b2{background:radial-gradient(closest-side,rgba(139,92,246,.6),transparent);right:-35vmax;top:5vmax;animation-delay:-8s}
+.blob.b3{background:radial-gradient(closest-side,rgba(219,39,119,.5),transparent);left:0;bottom:-45vmax;opacity:.45;animation-delay:-14s}
+@keyframes drift{to{transform:translate(6vmax,4vmax) scale(1.12)}}
+.grain{position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.05) 1px,transparent 1px);background-size:26px 26px;-webkit-mask-image:radial-gradient(70% 60% at 50% 40%,#000,transparent);mask-image:radial-gradient(70% 60% at 50% 40%,#000,transparent)}
 
-.preview { text-align: center; margin-bottom: 12px; }
-.preview canvas { max-width: 100%; max-height: 260px; border-radius: 12px; border: 1px solid var(--line); }
-.msg { margin: 6px 0 0; color: var(--muted); font-size: .85rem; }
-.msg.err { color: #f87171; }
+/* ---------- loader ---------- */
+.loader{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;transition:opacity .6s ease,transform .6s ease}
+.loader.out{opacity:0;transform:scale(1.04);pointer-events:none}
+.stage{position:relative;width:min(300px,78vw);aspect-ratio:1}
+.ring{position:absolute;inset:0;border-radius:50%;border:1px dashed rgba(255,255,255,.18)}
+.ring.r2{inset:13%;border-style:solid;border-color:rgba(56,213,255,.22);animation:spin 18s linear infinite reverse}
+.ring.r3{inset:26%;border:2px solid transparent;border-top-color:var(--a);border-right-color:var(--b);animation:spin 2.2s linear infinite}
+.orbit{position:absolute;inset:0;animation:spin 20s linear infinite}
+.slot{position:absolute;inset:0}
+.tile{position:absolute;left:50%;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:12px;display:grid;place-items:center;
+  background:var(--glass-2);border:1px solid var(--line);animation:cs 20s linear infinite,pulse 2.8s ease-in-out infinite}
+@keyframes cs{from{transform:rotate(calc(var(--ang) * -1))}to{transform:rotate(calc(var(--ang) * -1 - 360deg))}}
+.tile svg{width:24px;height:24px;stroke:#cfe0ff;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{50%{box-shadow:0 0 22px rgba(56,213,255,.45)}}
+.facebox{position:absolute;inset:27%;display:grid;place-items:center}
+.facebox svg{width:100%;height:100%;overflow:visible}
+.facebox .outline{stroke:url(#g1);stroke-width:3;fill:rgba(255,255,255,.03);stroke-linecap:round;stroke-linejoin:round}
+.facebox .feat{stroke:rgba(255,255,255,.75);stroke-width:3;fill:none;stroke-linecap:round}
+.facebox .dot{fill:var(--a);animation:blink 1.6s ease-in-out infinite}
+.facebox .dot:nth-of-type(2n){animation-delay:.4s;fill:var(--c)}
+.facebox .dot:nth-of-type(3n){animation-delay:.9s;fill:var(--b)}
+@keyframes blink{0%,100%{opacity:.25}50%{opacity:1}}
+.brackets path{stroke:var(--a);stroke-width:4;fill:none;stroke-linecap:round}
+.scanline{position:absolute;left:24%;right:24%;height:3px;border-radius:3px;background:linear-gradient(90deg,transparent,var(--a),transparent);
+  box-shadow:0 0 18px 4px rgba(56,213,255,.55);animation:scan 2.4s ease-in-out infinite}
+@keyframes scan{0%,100%{top:30%;opacity:.2}50%{top:70%;opacity:1}}
+.brand{margin:6px 0 0;font-size:clamp(1.9rem,6vw,2.6rem);font-weight:800;letter-spacing:-.02em}
+.brand span,.grad{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+#phase{margin:0;color:var(--muted);min-height:1.5em}
+.bar{width:min(380px,84vw);height:8px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:99px;background:var(--grad);background-size:200% 100%;
+  animation:flow 1.6s linear infinite;transition:width .35s ease;box-shadow:0 0 14px rgba(139,92,246,.6)}
+@keyframes flow{to{background-position:-200% 0}}
+.pct{font-variant-numeric:tabular-nums;color:var(--muted);font-size:.85rem;margin-top:-8px}
+.counters{display:flex;gap:14px;margin-top:2px}
+.counter{min-width:118px;padding:12px 16px;border-radius:16px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(8px)}
+.counter b{display:block;font-size:1.6rem;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.counter span{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em}
+.counter.wait b{background:linear-gradient(90deg,rgba(255,255,255,.12),rgba(255,255,255,.35),rgba(255,255,255,.12));background-size:200%;
+  -webkit-background-clip:text;background-clip:text;color:transparent;animation:flow 1.4s linear infinite}
+.checks{list-style:none;margin:2px 0 0;padding:0;display:flex;gap:14px;flex-wrap:wrap;justify-content:center;font-size:.82rem;color:var(--muted)}
+.checks li{display:flex;align-items:center;gap:6px;transition:color .3s}
+.checks li::before{content:"";width:9px;height:9px;border-radius:50%;border:2px solid var(--muted);transition:all .3s}
+.checks li.run::before{border-color:var(--a);animation:pulse 1.2s infinite}
+.checks li.done{color:var(--text)}
+.checks li.done::before{background:var(--good);border-color:var(--good);box-shadow:0 0 10px var(--good)}
+.err{max-width:420px;padding:14px 16px;border-radius:14px;background:rgba(248,113,113,.12);border:1px solid rgba(248,113,113,.4);color:#fecaca}
 
-.controls { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-bottom: 14px; }
-.controls .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-.controls .summary { margin-top: 10px; }
-.controls input[type=range] { width: 100%; accent-color: var(--accent); margin: 8px 0 0; }
-.hint { display: flex; justify-content: space-between; color: var(--muted); font-size: .72rem; }
+/* ---------- app ---------- */
+#app{max-width:1040px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom));animation:rise .7s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:-.01em}
+.logo i{width:34px;height:34px;border-radius:11px;background:var(--grad);display:grid;place-items:center;box-shadow:0 6px 20px rgba(139,92,246,.45)}
+.logo svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.chip{font-size:.78rem;color:var(--muted);padding:6px 12px;border-radius:99px;background:var(--glass);border:1px solid var(--line);white-space:nowrap}
+.chip b{color:var(--text)}
+.hero{text-align:center;padding:clamp(22px,6vw,56px) 4px 8px}
+.hero h2{margin:0;font-size:clamp(1.9rem,7vw,3.2rem);line-height:1.08;letter-spacing:-.03em;font-weight:800;text-wrap:balance}
+.hero p{margin:12px auto 0;max-width:520px;color:var(--muted)}
+.actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:26px 0 8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:54px;padding:0 26px;border-radius:16px;font-weight:700;cursor:pointer;
+  border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(10px);transition:transform .15s,box-shadow .25s,background .25s}
+.btn svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.btn:hover{background:var(--glass-2)}
+.btn:active{transform:scale(.97)}
+.btn.primary{border:0;color:#04101f;background:var(--grad);box-shadow:0 10px 30px rgba(139,92,246,.45)}
+.btn.primary:hover{box-shadow:0 12px 38px rgba(56,213,255,.5)}
+.btn.sm{min-height:42px;padding:0 16px;border-radius:12px;font-size:.9rem}
+.btn[disabled]{opacity:.5;pointer-events:none}
+.privacy{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--muted);font-size:.8rem;margin-top:14px}
+.privacy svg{width:15px;height:15px;stroke:var(--good);fill:none;stroke-width:2}
 
-.grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-@media (min-width: 560px) { .grid { grid-template-columns: repeat(3, 1fr); } }
-@media (min-width: 860px) { .grid { grid-template-columns: repeat(4, 1fr); } }
-.card { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-.card img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #0b1220; cursor: zoom-in; }
-.card .meta { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px 6px 10px; font-size: .78rem; color: var(--muted); gap: 6px; }
-.card .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card .dist { color: var(--good); font-variant-numeric: tabular-nums; }
-.dl { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink);
-  display: grid; place-items: center; cursor: pointer; }
-.dl svg { width: 22px; height: 22px; fill: currentColor; }
-.dl:active { transform: scale(.94); }
-.more { text-align: center; margin: 14px 0; }
-.privacy { text-align: center; color: var(--muted); font-size: .75rem; margin-top: 20px; }
+.work{display:flex;flex-direction:column;align-items:center;gap:12px;margin:14px 0 6px}
+.preview{position:relative;border-radius:24px;overflow:hidden;border:1px solid var(--line);box-shadow:0 20px 60px rgba(0,0,0,.5);max-width:100%;line-height:0}
+.preview canvas{max-width:min(78vw,340px);max-height:42vh;width:auto;height:auto;display:block}
+.preview.scanning::after{content:"";position:absolute;left:0;right:0;height:4px;background:linear-gradient(90deg,transparent,var(--a),transparent);box-shadow:0 0 24px 6px rgba(56,213,255,.6);animation:sweep 1.4s ease-in-out infinite}
+.preview.scanning::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(56,213,255,.14),transparent 40%,rgba(139,92,246,.14));z-index:1}
+@keyframes sweep{0%,100%{top:2%}50%{top:96%}}
+#msg{margin:0;color:var(--muted);min-height:1.4em;text-align:center}
+#msg.bad{color:#fca5a5}
 
-.lightbox { position: fixed; inset: 0; background: rgba(2, 6, 23, .94); z-index: 10; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; gap: 14px; padding: 16px; }
-.lightbox[hidden] { display: none; }
-.lightbox img { max-width: 100%; max-height: 75vh; border-radius: 8px; }
-.lb-close { position: absolute; top: calc(8px + env(safe-area-inset-top)); right: 12px; width: 44px; height: 44px; border: 0;
-  background: transparent; color: #fff; font-size: 2rem; cursor: pointer; }
-[hidden] { display: none !important; }
+.panel{margin-top:18px;padding:16px 18px;border-radius:var(--radius);background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(12px)}
+.panel .row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.found{font-size:1.15rem;font-weight:800;letter-spacing:-.01em}
+.found small{display:block;font-size:.78rem;font-weight:500;color:var(--muted);letter-spacing:0;margin-top:2px}
+.slider{margin-top:14px}
+.slider .lab{display:flex;justify-content:space-between;font-size:.82rem;color:var(--muted)}
+.slider .lab b{color:var(--text);font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:99px;background:rgba(255,255,255,.14);outline:0;margin:10px 0 2px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#fff;border:0;box-shadow:0 0 0 5px rgba(56,213,255,.35),0 4px 12px rgba(0,0,0,.4)}
+input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#fff;border:0;box-shadow:0 0 0 5px rgba(56,213,255,.35)}
+.ends{display:flex;justify-content:space-between;font-size:.7rem;color:var(--muted)}
+#zipMsg{margin:8px 0 0;font-size:.82rem;color:var(--muted)}
+
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:16px}
+@media(min-width:620px){.grid{grid-template-columns:repeat(3,1fr);gap:14px}}
+@media(min-width:900px){.grid{grid-template-columns:repeat(4,1fr)}}
+.card{position:relative;border-radius:18px;overflow:hidden;background:var(--glass);border:1px solid var(--line);
+  animation:pop .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0) * 35ms);transition:transform .25s,box-shadow .25s}
+.card:hover{transform:translateY(-3px);box-shadow:0 14px 34px rgba(0,0,0,.45)}
+@keyframes pop{from{opacity:0;transform:translateY(14px) scale(.97)}}
+.thumb{position:relative;aspect-ratio:3/2;background:linear-gradient(110deg,#121a33 30%,#1b2547 50%,#121a33 70%);background-size:200% 100%;animation:flow 1.4s linear infinite;cursor:zoom-in}
+.thumb.loaded{animation:none;background:#0b1226}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .4s}
+.thumb.loaded img{opacity:1}
+.badge{position:absolute;left:8px;top:8px;font-size:.68rem;font-weight:700;padding:4px 9px;border-radius:99px;backdrop-filter:blur(8px);background:rgba(7,11,22,.65);border:1px solid var(--line)}
+.badge.ex{color:var(--good)} .badge.st{color:var(--a)} .badge.po{color:var(--warn)}
+.meta{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px 10px 12px}
+.meta .n{min-width:0}
+.meta .name{font-size:.8rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta .dist{font-size:.7rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.dl{flex:none;width:42px;height:42px;border:0;border-radius:50%;cursor:pointer;display:grid;place-items:center;color:#04101f;background:var(--grad);box-shadow:0 6px 18px rgba(139,92,246,.4);transition:transform .15s}
+.dl:active{transform:scale(.9)}
+.dl svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.empty{text-align:center;padding:36px 12px;color:var(--muted)}
+.empty b{display:block;color:var(--text);font-size:1.1rem;margin-bottom:6px}
+.more{text-align:center;margin:20px 0}
+
+.lightbox{position:fixed;inset:0;z-index:20;background:rgba(4,7,16,.94);backdrop-filter:blur(10px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:18px;animation:rise .25s ease both}
+.lightbox img{max-width:100%;max-height:76vh;border-radius:14px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.lb-x{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;width:46px;height:46px;border-radius:50%;border:1px solid var(--line);background:var(--glass);font-size:1.6rem;line-height:1;cursor:pointer}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important}}
 </style>
 </head>
 <body>
-<header>
-  <h1>Face Finder</h1>
-  <p id="status" class="status">Loading…</p>
-</header>
+<div class="bg"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="grain"></div></div>
 
-<main>
-  <section class="capture">
-    <label class="btn primary" id="btnSelfie">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3 7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3H9zm3 5a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>
-      Take selfie
-      <input id="inSelfie" type="file" accept="image/*" capture="user" hidden disabled>
-    </label>
-    <label class="btn" id="btnPick">
-      Choose photo
-      <input id="inPick" type="file" accept="image/*" hidden disabled>
-    </label>
-  </section>
-
-  <section id="preview" class="preview" hidden>
-    <canvas id="canvas"></canvas>
-    <p id="msg" class="msg"></p>
-  </section>
-
-  <section id="controls" class="controls" hidden>
-    <div class="row">
-      <label for="thr">Match strictness</label>
-      <span id="thrVal">0.45</span>
+<!-- ================= LOADER ================= -->
+<section id="loader" class="loader" aria-live="polite">
+  <div class="stage">
+    <div class="ring"></div><div class="ring r2"></div><div class="ring r3"></div>
+    <div class="orbit" id="orbit"></div>
+    <div class="facebox">
+      <svg viewBox="0 0 200 240" aria-hidden="true">
+        <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38d5ff"/><stop offset=".6" stop-color="#8b5cf6"/><stop offset="1" stop-color="#ff5cc8"/></linearGradient></defs>
+        <g class="brackets"><path d="M18 52V20h32M182 52V20h-32M18 188v32h32M182 188v32h-32"/></g>
+        <path class="outline" d="M100 30C64 30 46 62 46 102c0 46 24 96 54 96s54-50 54-96c0-40-18-72-54-72z"/>
+        <path class="feat" d="M70 92q10-8 20 0M110 92q10-8 20 0M100 106l-7 34q7 6 14 0M80 160q20 14 40 0"/>
+        <circle class="dot" cx="80" cy="96" r="3.5"/><circle class="dot" cx="120" cy="96" r="3.5"/><circle class="dot" cx="100" cy="138" r="3.5"/>
+        <circle class="dot" cx="80" cy="162" r="3.5"/><circle class="dot" cx="120" cy="162" r="3.5"/><circle class="dot" cx="58" cy="120" r="3.5"/><circle class="dot" cx="142" cy="120" r="3.5"/>
+      </svg>
     </div>
-    <input id="thr" type="range" min="0.30" max="0.65" step="0.01" value="0.45">
-    <div class="hint"><span>stricter</span><span>looser</span></div>
+    <div class="scanline"></div>
+  </div>
+  <h1 class="brand">Face <span>Finder</span></h1>
+  <p id="phase">Waking up the face engine…</p>
+  <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i id="barFill"></i></div>
+  <div class="pct" id="pct">0%</div>
+  <div class="counters">
+    <div class="counter wait" id="cwP"><b id="cPhotos">···</b><span>photos</span></div>
+    <div class="counter wait" id="cwF"><b id="cFaces">···</b><span>faces</span></div>
+  </div>
+  <ul class="checks">
+    <li id="s1">Face engine</li><li id="s2">Recognition models</li><li id="s3">Photos &amp; faces</li><li id="s4">Warm-up</li>
+  </ul>
+  <div id="loadErr" class="err" hidden></div>
+  <button id="retry" class="btn sm" hidden>Try again</button>
+</section>
 
-    <div class="row summary">
-      <strong id="count"></strong>
-      <button id="btnZip" class="btn small" type="button">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20h14v-2H5v2zM12 2v12.2l4.6-4.6L18 11l-6 6-6-6 1.4-1.4L11 14.2V2h1z"/></svg>
+<!-- ================= APP ================= -->
+<main id="app" hidden>
+  <div class="top">
+    <div class="logo"><i><svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="11" r="3"/><path d="M7 18c1-3 3-4 5-4s4 1 5 4"/></svg></i>Face Finder</div>
+    <div class="chip" id="chip"></div>
+  </div>
+
+  <section id="hero" class="hero">
+    <h2>Find every photo <span class="grad">you're in</span></h2>
+    <p>Take a selfie or upload a picture. We'll look through the whole library and show every photo that has your face.</p>
+  </section>
+
+  <div class="actions" id="actions">
+    <button class="btn primary" id="btnSelfie" type="button">
+      <svg viewBox="0 0 24 24"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg>
+      Take selfie
+    </button>
+    <button class="btn" id="btnPick" type="button">
+      <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0L7 9m5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+      Upload photo
+    </button>
+    <input id="inSelfie" type="file" accept="image/*" capture="user" hidden>
+    <input id="inPick" type="file" accept="image/*" hidden>
+  </div>
+  <div class="privacy"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>Your picture is analysed on this device and is never uploaded.</div>
+
+  <section id="work" class="work" hidden>
+    <div class="preview" id="previewBox"><canvas id="canvas"></canvas></div>
+    <p id="msg"></p>
+  </section>
+
+  <section id="controls" class="panel" hidden>
+    <div class="row">
+      <div class="found"><span id="count"></span><small id="countSub"></small></div>
+      <button id="btnZip" class="btn sm" type="button">
+        <svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg>
         Download all (zip)
       </button>
     </div>
-    <p id="zipMsg" class="msg"></p>
+    <div class="slider">
+      <div class="lab"><span>Match strictness</span><b id="thrVal">0.45</b></div>
+      <input id="thr" type="range" min="0.30" max="0.65" step="0.01" value="0.45" aria-label="Match strictness">
+      <div class="ends"><span>stricter · fewer photos</span><span>looser · more photos</span></div>
+    </div>
+    <p id="zipMsg"></p>
   </section>
 
   <section id="results" class="grid"></section>
+  <div id="empty" class="empty" hidden><b>No photos matched</b>Try moving the slider to “looser”, or use a clearer, front-facing picture.</div>
   <div class="more"><button id="btnMore" class="btn" type="button" hidden>Show more</button></div>
-
-  <p class="privacy">Your selfie is processed on this device and is never uploaded.</p>
 </main>
 
 <div id="lightbox" class="lightbox" hidden>
-  <button id="lbClose" class="lb-close" aria-label="Close">&times;</button>
+  <button id="lbClose" class="lb-x" aria-label="Close">&times;</button>
   <img id="lbImg" alt="">
-  <button id="lbDl" class="btn primary lb-dl" type="button">Download</button>
+  <button id="lbDl" class="btn primary" type="button">
+    <svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg>Download
+  </button>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
-/* Face Finder – runs entirely in the browser.
- * faces.json  : one 128-d dlib/face_recognition vector per detected face (made from the Excel file)
- * photos/     : the photos named in faces.json
- */
+/* ============ configuration ============ */
 const CFG = {
-  photoDir: 'photos/',
-  indexUrl: 'faces.json',
+  photoDir: 'photos/', indexUrl: 'faces.json',
+  libUrl: 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js',
+  zipUrl: 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',
   modelsUrl: 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model/',
-  maxDim: 800,          // selfie is downscaled to this before detection (speed on phones)
-  threshold: 0.45,      // dlib default is 0.6; lower = stricter
-  pageSize: 48,
+  maxDim: 800, threshold: 0.45, pageSize: 48, indexGuessBytes: 9.9e6,
 };
-
+const MODEL_FILES = [['tiny_face_detector_model.bin', 193321], ['face_landmark_68_model.bin', 356840], ['face_recognition_model.bin', 6444032]];
 const $ = (id) => document.getElementById(id);
-const el = {
-  status: $('status'), selfie: $('inSelfie'), pick: $('inPick'), btnSelfie: $('btnSelfie'), btnPick: $('btnPick'),
-  preview: $('preview'), canvas: $('canvas'), msg: $('msg'), controls: $('controls'), thr: $('thr'), thrVal: $('thrVal'),
-  count: $('count'), zip: $('btnZip'), zipMsg: $('zipMsg'), results: $('results'), more: $('btnMore'),
-  lb: $('lightbox'), lbImg: $('lbImg'), lbDl: $('lbDl'), lbClose: $('lbClose'),
-};
 
-const DL_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20h14v-2H5v2zM12 2v12.2l4.6-4.6L18 11l-6 6-6-6 1.4-1.4L11 14.2V2h1z"/></svg>';
+/* ============ loader UI ============ */
+(function buildOrbit() {
+  const icons = [
+    '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-5 4 4 3-3 4 4"/></svg>',
+    '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r=".6"/><circle cx="15" cy="10" r=".6"/><path d="M8.5 15c2 1.8 5 1.8 7 0"/></svg>'];
+  let h = '';
+  for (let i = 0; i < 8; i++) h += `<div class="slot" style="--ang:${i * 45}deg;transform:rotate(${i * 45}deg)"><div class="tile" style="animation-delay:0s,${(i * .35).toFixed(2)}s">${icons[i % 2]}</div></div>`;
+  $('orbit').innerHTML = h;
+})();
 
-let index = null;          // { photos, faceOf, v:Float32Array, dim }
-let best = null;           // Float32Array: best (smallest) distance per photo for the current selfie
-let matches = [];          // [{ p, d }] under threshold, sorted
-let shown = 0;
-let lbName = null;
+let shownPct = 0;
+function setProgress(p, text) {
+  p = Math.max(shownPct, Math.min(1, p)); shownPct = p;
+  $('barFill').style.width = (p * 100).toFixed(1) + '%';
+  $('pct').textContent = Math.round(p * 100) + '%';
+  document.querySelector('.bar').setAttribute('aria-valuenow', Math.round(p * 100));
+  if (text) $('phase').textContent = text;
+}
+function stepState(n, s) { $('s' + n).className = s; }
+function countUp(elm, to, ms = 1100) {
+  const t0 = performance.now(); const f = (t) => { const k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 3);
+    elm.textContent = Math.round(to * e).toLocaleString(); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f);
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-function setStatus(t, err) { el.status.textContent = t; el.status.classList.toggle('err', !!err); }
-function setMsg(t, err) { el.msg.textContent = t || ''; el.msg.classList.toggle('err', !!err); }
-const url = (name) => CFG.photoDir + encodeURIComponent(name);
+/* ---- fetch with live byte progress ---- */
+async function fetchBytes(url, onProgress, guess) {
+  const res = await fetch(url); if (!res.ok) throw new Error(`${url.split('/').pop()} (${res.status})`);
+  const enc = res.headers.get('content-encoding'), len = +res.headers.get('content-length') || 0;
+  const total = (!enc && len) ? len : guess; const chunks = []; let got = 0;
+  if (!res.body || !res.body.getReader) { const b = new Uint8Array(await res.arrayBuffer()); onProgress(b.length, b.length); return b; }
+  const rd = res.body.getReader();
+  for (;;) { const { done, value } = await rd.read(); if (done) break; chunks.push(value); got += value.length; onProgress(Math.min(got, total * .99), total); }
+  const out = new Uint8Array(got); let o = 0; for (const c of chunks) { out.set(c, o); o += c.length; } onProgress(total, total); return out;
+}
+function loadScript(src) { return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('Could not load ' + src.split('/').pop())); document.head.appendChild(s); }); }
 
-/* ---------- startup ---------- */
+/* ============ state ============ */
+let index = null, best = null, matches = [], shown = 0, lbName = null, modelsReady = false;
+const el = {};
+
+/* ============ startup ============ */
 async function init() {
+  $('loadErr').hidden = true; $('retry').hidden = true; shownPct = 0; setProgress(0, 'Waking up the face engine…');
+  ['s1', 's2', 's3', 's4'].forEach((s) => ($(s).className = ''));
+  // gentle fake progress while the engine script downloads (size unknown to the browser)
+  let fake = 0, alive = true; const tick = setInterval(() => { if (!alive) return; fake += (0.16 - fake) * 0.05; setProgress(fake); }, 120);
   try {
-    setStatus('Loading face models…');
-    await Promise.all([
-      faceapi.nets.tinyFaceDetector.loadFromUri(CFG.modelsUrl),
-      faceapi.nets.faceLandmark68Net.loadFromUri(CFG.modelsUrl),
-      faceapi.nets.faceRecognitionNet.loadFromUri(CFG.modelsUrl),
-    ]);
-    setStatus('Loading photo index…');
-    const r = await fetch(CFG.indexUrl);
-    if (!r.ok) throw new Error('faces.json not found');
-    const j = await r.json();
+    stepState(1, 'run'); if (!window.faceapi) await loadScript(CFG.libUrl); alive = false; clearInterval(tick); stepState(1, 'done'); setProgress(0.16);
+    loadScript(CFG.zipUrl).catch(() => {});                          // only needed for “Download all”
+
+    // --- models: download the weight files with real progress, then let face-api read them from cache ---
+    stepState(2, 'run'); setProgress(0.16, 'Loading recognition models…');
+    const mTotal = MODEL_FILES.reduce((a, b) => a + b[1], 0); let mDone = 0;
+    for (const [f, sz] of MODEL_FILES) {
+      await fetchBytes(CFG.modelsUrl + f, (g) => setProgress(0.16 + 0.28 * ((mDone + g) / mTotal)), sz); mDone += sz;
+    }
+    await Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(CFG.modelsUrl), faceapi.nets.faceLandmark68Net.loadFromUri(CFG.modelsUrl), faceapi.nets.faceRecognitionNet.loadFromUri(CFG.modelsUrl)]);
+    stepState(2, 'done'); setProgress(0.44);
+
+    // --- photo & face index ---
+    stepState(3, 'run'); setProgress(0.44, 'Loading photos and faces…');
+    const bytes = await fetchBytes(CFG.indexUrl, (g, t) => setProgress(0.44 + 0.46 * (g / t)), CFG.indexGuessBytes);
+    setProgress(0.9, 'Reading the face library…'); await sleep(30);
+    const j = JSON.parse(new TextDecoder().decode(bytes));
     index = { photos: j.photos, faceOf: Int32Array.from(j.faceOf), v: Float32Array.from(j.v), dim: j.dim };
-    setStatus(`Ready · ${index.photos.length} photos · ${index.faceOf.length} faces indexed`);
-    el.selfie.disabled = el.pick.disabled = false;
+    $('cwP').classList.remove('wait'); $('cwF').classList.remove('wait');
+    countUp($('cPhotos'), index.photos.length); countUp($('cFaces'), index.faceOf.length);
+    stepState(3, 'done');
+
+    // --- warm-up so the first selfie is quick ---
+    stepState(4, 'run'); setProgress(0.92, 'Warming up…');
+    try { const c = document.createElement('canvas'); c.width = c.height = 160; c.getContext('2d').fillRect(0, 0, 160, 160);
+      await faceapi.detectAllFaces(c, new faceapi.TinyFaceDetectorOptions({ inputSize: 160 })).withFaceLandmarks().withFaceDescriptors(); } catch {}
+    stepState(4, 'done'); modelsReady = true; setProgress(1, 'All set!');
+    await sleep(1300);
+    showApp();
   } catch (e) {
-    console.error(e);
-    setStatus('Could not start: ' + e.message + '. Serve over http(s), not file://.', true);
+    alive = false; clearInterval(tick); console.error(e);
+    $('loadErr').textContent = 'Could not finish loading: ' + (e.message || e) + '. Check your internet connection.'; $('loadErr').hidden = false; $('retry').hidden = false;
+    $('phase').textContent = 'Something went wrong';
   }
 }
+$('retry').onclick = init;
 
-/* ---------- selfie → descriptor ---------- */
+function showApp() {
+  for (const k of ['btnSelfie', 'btnPick', 'inSelfie', 'inPick', 'hero', 'actions', 'work', 'previewBox', 'canvas', 'msg', 'controls', 'thr', 'thrVal', 'count', 'countSub', 'btnZip', 'zipMsg', 'results', 'empty', 'btnMore', 'lightbox', 'lbImg', 'lbDl', 'lbClose', 'chip']) el[k] = $(k);
+  el.chip.innerHTML = `<b>${index.photos.length.toLocaleString()}</b> photos · <b>${index.faceOf.length.toLocaleString()}</b> faces`;
+  wire();
+  $('loader').classList.add('out'); setTimeout(() => { $('loader').hidden = true; }, 600);
+  $('app').hidden = false;
+}
+
+/* ============ selfie → descriptor ============ */
 function loadImage(file) {
   return new Promise((res, rej) => {
-    const u = URL.createObjectURL(file);
-    const img = new Image();               // browsers apply EXIF rotation to <img> automatically
+    const u = URL.createObjectURL(file), img = new Image();
     img.onload = () => { URL.revokeObjectURL(u); res(img); };
     img.onerror = () => { URL.revokeObjectURL(u); rej(new Error('Could not read that image')); };
     img.src = u;
   });
 }
-
 function drawScaled(img) {
-  const s = Math.min(1, CFG.maxDim / Math.max(img.naturalWidth, img.naturalHeight));
-  const c = el.canvas;
-  c.width = Math.round(img.naturalWidth * s);
-  c.height = Math.round(img.naturalHeight * s);
+  const s = Math.min(1, CFG.maxDim / Math.max(img.naturalWidth, img.naturalHeight)), c = el.canvas;
+  c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
 }
-
 async function detect(canvas) {
   for (const inputSize of [416, 608]) {
-    const opts = new faceapi.TinyFaceDetectorOptions({ inputSize, scoreThreshold: 0.4 });
-    const found = await faceapi.detectAllFaces(canvas, opts).withFaceLandmarks().withFaceDescriptors();
-    if (found.length) return found;
+    const o = new faceapi.TinyFaceDetectorOptions({ inputSize, scoreThreshold: 0.4 });
+    const f = await faceapi.detectAllFaces(canvas, o).withFaceLandmarks().withFaceDescriptors();
+    if (f.length) return f;
   }
   return [];
 }
+function setMsg(t, bad) { el.msg.textContent = t || ''; el.msg.classList.toggle('bad', !!bad); }
 
 async function handleFile(file) {
-  if (!file || !index) return;
-  el.preview.hidden = false; el.controls.hidden = true; el.results.innerHTML = ''; el.more.hidden = true;
-  setMsg('Analysing face…');
+  if (!file || !index || !modelsReady) return;
+  el.work.hidden = false; el.controls.hidden = true; el.results.innerHTML = ''; el.empty.hidden = true; el.btnMore.hidden = true;
+  el.hero.hidden = true; el.previewBox.classList.add('scanning'); setMsg('Scanning your face…');
+  el.work.scrollIntoView({ behavior: 'smooth', block: 'start' });
   try {
-    const img = await loadImage(file);
-    drawScaled(img);
-    await new Promise((r) => setTimeout(r, 30));        // let the spinner text paint
+    const img = await loadImage(file); drawScaled(img);
+    await sleep(60);
     const faces = await detect(el.canvas);
-    if (!faces.length) { setMsg('No face found. Try better light and look straight at the camera.', true); return; }
+    if (!faces.length) { el.previewBox.classList.remove('scanning'); setMsg('No face found. Try better light and look straight at the camera.', true); return; }
     faces.sort((a, b) => b.detection.box.area - a.detection.box.area);
-    const f = faces[0];
-    const b = f.detection.box, ctx = el.canvas.getContext('2d');
-    ctx.lineWidth = Math.max(3, el.canvas.width / 150); ctx.strokeStyle = '#38bdf8';
-    ctx.strokeRect(b.x, b.y, b.width, b.height);
-    setMsg(faces.length > 1 ? `${faces.length} faces in the picture – using the largest one.` : 'Face found. Matching…');
+    const f = faces[0], b = f.detection.box, ctx = el.canvas.getContext('2d');
+    ctx.lineWidth = Math.max(3, el.canvas.width / 140); ctx.strokeStyle = '#38d5ff'; ctx.shadowColor = '#38d5ff'; ctx.shadowBlur = 14;
+    ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(b.x, b.y, b.width, b.height, 14); else ctx.rect(b.x, b.y, b.width, b.height); ctx.stroke();
+    setMsg(`Searching ${index.photos.length.toLocaleString()} photos…`); await sleep(450);
     computeDistances(f.descriptor);
-    el.controls.hidden = false;
-    renderMatches();
-    if (faces.length === 1) setMsg('');
-  } catch (e) {
-    console.error(e); setMsg(e.message || 'Something went wrong', true);
-  }
+    el.previewBox.classList.remove('scanning');
+    el.controls.hidden = false; renderMatches();
+    setMsg(faces.length > 1 ? `${faces.length} faces in the picture, using the largest one.` : '');
+    el.controls.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (e) { console.error(e); el.previewBox.classList.remove('scanning'); setMsg(e.message || 'Something went wrong', true); }
 }
 
-/* ---------- matching ---------- */
+/* ============ matching ============ */
 function computeDistances(q) {
   const { v, faceOf, photos, dim } = index;
   best = new Float32Array(photos.length).fill(9);
   for (let i = 0, n = faceOf.length; i < n; i++) {
     let s = 0; const o = i * dim;
     for (let k = 0; k < dim; k++) { const d = v[o + k] - q[k]; s += d * d; }
-    const d = Math.sqrt(s), p = faceOf[i];
-    if (d < best[p]) best[p] = d;
+    const d = Math.sqrt(s), p = faceOf[i]; if (d < best[p]) best[p] = d;
   }
 }
+const url = (n) => CFG.photoDir + encodeURIComponent(n);
+const DL = '<svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg>';
 
 function renderMatches() {
-  const th = parseFloat(el.thr.value);
-  el.thrVal.textContent = th.toFixed(2);
-  matches = [];
-  for (let p = 0; p < best.length; p++) if (best[p] <= th) matches.push({ p, d: best[p] });
+  const th = parseFloat(el.thr.value); el.thrVal.textContent = th.toFixed(2);
+  matches = []; for (let p = 0; p < best.length; p++) if (best[p] <= th) matches.push({ p, d: best[p] });
   matches.sort((a, b) => a.d - b.d);
   el.count.textContent = matches.length ? `${matches.length} photo${matches.length > 1 ? 's' : ''} found` : 'No matching photos';
-  el.zip.hidden = !matches.length;
-  el.zipMsg.textContent = '';
-  el.results.innerHTML = ''; shown = 0;
-  showMore();
+  el.countSub.textContent = matches.length ? 'sorted from best match' : '';
+  el.btnZip.hidden = !matches.length; el.zipMsg.textContent = '';
+  el.empty.hidden = !!matches.length; el.results.innerHTML = ''; shown = 0; showMore();
 }
-
 function showMore() {
   const frag = document.createDocumentFragment();
-  for (const m of matches.slice(shown, shown + CFG.pageSize)) {
-    const name = index.photos[m.p];
-    const card = document.createElement('div'); card.className = 'card';
-    const img = document.createElement('img');
-    img.loading = 'lazy'; img.alt = name; img.src = url(name);
-    img.addEventListener('click', () => openLightbox(name));
-    const meta = document.createElement('div'); meta.className = 'meta';
-    meta.innerHTML = `<div><div class="name"></div><div class="dist">d ${m.d.toFixed(2)}</div></div>`;
-    meta.querySelector('.name').textContent = name;
-    const b = document.createElement('button'); b.className = 'dl'; b.type = 'button';
-    b.setAttribute('aria-label', 'Download ' + name); b.innerHTML = DL_ICON;
-    b.addEventListener('click', () => downloadOne(name));
-    meta.appendChild(b);
-    card.append(img, meta); frag.appendChild(card);
-  }
-  el.results.appendChild(frag);
-  shown = Math.min(matches.length, shown + CFG.pageSize);
-  el.more.hidden = shown >= matches.length;
+  matches.slice(shown, shown + CFG.pageSize).forEach((m, i) => {
+    const name = index.photos[m.p], cls = m.d <= 0.35 ? 'ex' : m.d <= 0.45 ? 'st' : 'po', lab = m.d <= 0.35 ? 'Excellent' : m.d <= 0.45 ? 'Strong' : 'Possible';
+    const card = document.createElement('div'); card.className = 'card'; card.style.setProperty('--i', i);
+    card.innerHTML = `<div class="thumb"><img loading="lazy" alt=""><span class="badge ${cls}">${lab}</span></div>
+      <div class="meta"><div class="n"><div class="name"></div><div class="dist">distance ${m.d.toFixed(2)}</div></div><button class="dl" type="button">${DL}</button></div>`;
+    const img = card.querySelector('img'), th = card.querySelector('.thumb');
+    card.querySelector('.name').textContent = name; img.alt = ''; th.setAttribute('aria-label', name);
+    img.onload = () => th.classList.add('loaded'); img.onerror = () => { img.style.display = 'none'; th.classList.add('loaded'); }; img.src = url(name);
+    th.addEventListener('click', () => openLightbox(name));
+    const b = card.querySelector('.dl'); b.setAttribute('aria-label', 'Download ' + name); b.addEventListener('click', () => downloadOne(name));
+    frag.appendChild(card);
+  });
+  el.results.appendChild(frag); shown = Math.min(matches.length, shown + CFG.pageSize); el.btnMore.hidden = shown >= matches.length;
 }
 
-/* ---------- downloads ---------- */
+/* ============ downloads ============ */
 function saveBlob(blob, name) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = name;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
-
 async function downloadOne(name) {
-  try {
-    const r = await fetch(url(name)); if (!r.ok) throw new Error(r.status);
-    saveBlob(await r.blob(), name);
-  } catch (e) {
-    window.open(url(name), '_blank');                   // fallback: open it so the user can long-press → save
-  }
+  try { const r = await fetch(url(name)); if (!r.ok) throw 0; saveBlob(await r.blob(), name); } catch { window.open(url(name), '_blank'); }
 }
-
 async function downloadZip() {
   if (!matches.length) return;
-  el.zip.disabled = true;
-  const zip = new JSZip(); let done = 0, failed = 0;
+  if (!window.JSZip) { try { await loadScript(CFG.zipUrl); } catch { el.zipMsg.textContent = 'Could not load the zip tool. Download photos one by one.'; return; } }
+  el.btnZip.disabled = true; const zip = new JSZip(); let done = 0, failed = 0;
   for (const m of matches) {
-    const name = index.photos[m.p];
-    try {
-      const r = await fetch(url(name)); if (!r.ok) throw new Error();
-      zip.file(name, await r.blob());
-    } catch { failed++; }
+    const n = index.photos[m.p];
+    try { const r = await fetch(url(n)); if (!r.ok) throw 0; zip.file(n, await r.blob()); } catch { failed++; }
     el.zipMsg.textContent = `Preparing zip… ${++done}/${matches.length}`;
   }
-  const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
-  saveBlob(blob, 'my-photos.zip');
-  el.zipMsg.textContent = failed ? `Zip saved. ${failed} photo(s) could not be fetched.` : 'Zip saved.';
-  el.zip.disabled = false;
+  saveBlob(await zip.generateAsync({ type: 'blob', compression: 'STORE' }), 'my-photos.zip');
+  el.zipMsg.textContent = failed ? `Zip saved. ${failed} photo(s) could not be fetched.` : 'Zip saved.'; el.btnZip.disabled = false;
 }
+function openLightbox(n) { lbName = n; el.lbImg.src = url(n); el.lightbox.hidden = false; }
+function closeLightbox() { el.lightbox.hidden = true; el.lbImg.removeAttribute('src'); }
 
-/* ---------- lightbox ---------- */
-function openLightbox(name) { lbName = name; el.lbImg.src = url(name); el.lb.hidden = false; }
-function closeLightbox() { el.lb.hidden = true; el.lbImg.removeAttribute('src'); }
-
-/* ---------- wiring ---------- */
-el.selfie.addEventListener('change', (e) => { handleFile(e.target.files[0]); e.target.value = ''; });
-el.pick.addEventListener('change', (e) => { handleFile(e.target.files[0]); e.target.value = ''; });
-el.thr.addEventListener('input', () => best && renderMatches());
-el.more.addEventListener('click', showMore);
-el.zip.addEventListener('click', downloadZip);
-el.lbClose.addEventListener('click', closeLightbox);
-el.lb.addEventListener('click', (e) => { if (e.target === el.lb) closeLightbox(); });
-el.lbDl.addEventListener('click', () => lbName && downloadOne(lbName));
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLightbox(); });
-
+/* ============ wiring (only after everything is loaded) ============ */
+function wire() {
+  el.btnSelfie.onclick = () => el.inSelfie.click();
+  el.btnPick.onclick = () => el.inPick.click();
+  el.inSelfie.onchange = (e) => { handleFile(e.target.files[0]); e.target.value = ''; };
+  el.inPick.onchange = (e) => { handleFile(e.target.files[0]); e.target.value = ''; };
+  el.thr.oninput = () => best && renderMatches();
+  el.btnMore.onclick = showMore; el.btnZip.onclick = downloadZip;
+  el.lbClose.onclick = closeLightbox; el.lightbox.onclick = (e) => { if (e.target === el.lightbox) closeLightbox(); };
+  el.lbDl.onclick = () => lbName && downloadOne(lbName);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLightbox(); });
+}
 init();
 </script>
 </body>
