@@ -70,7 +70,7 @@ button{font:inherit;color:inherit}
 .wait-pill.ok{border-color:rgba(74,222,128,.55);background:rgba(74,222,128,.12);animation:none;box-shadow:0 0 28px rgba(74,222,128,.25)}
 .wait-pill.ok .dots{display:none}
 .wait-pill.ok b::before{content:"✓ "}
-.wait-note{margin:-6px 0 0;font-size:.82rem;color:var(--muted);max-width:340px}
+.wait-note{margin:-6px 0 0;font-size:1rem;font-weight:600;color:var(--text);max-width:340px}
 #phase{margin:0;color:var(--text);min-height:1.5em;font-weight:600}
 .bar{width:min(380px,84vw);height:8px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden}
 .bar i{display:block;height:100%;width:0;border-radius:99px;background:var(--grad);background-size:200% 100%;
@@ -138,6 +138,16 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
 .ends{display:flex;justify-content:space-between;font-size:.7rem;color:var(--muted)}
 #zipMsg{margin:8px 0 0;font-size:.82rem;color:var(--muted)}
 
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.chipbtn{cursor:pointer;padding:7px 14px;border-radius:99px;font-size:.84rem;font-weight:700;background:var(--glass);border:1px solid var(--line);transition:all .2s}
+.chipbtn em{font-style:normal;opacity:.75;margin-left:4px;font-variant-numeric:tabular-nums}
+.chipbtn.on{color:#04101f;border-color:transparent;background:var(--grad)}
+.chipbtn.ex:not(.on){color:var(--good)} .chipbtn.st:not(.on){color:var(--a)} .chipbtn.po:not(.on){color:var(--warn)}
+.sect{grid-column:1/-1;display:flex;align-items:baseline;gap:10px;margin:10px 2px 0;padding-top:6px;animation:rise .4s ease both}
+.sect b{font-size:1.05rem;letter-spacing:-.01em}
+.sect span{font-size:.8rem;color:var(--muted);flex:1}
+.sect em{font-style:normal;font-size:.78rem;padding:2px 10px;border-radius:99px;background:var(--glass);border:1px solid var(--line);font-variant-numeric:tabular-nums}
+.sect.ex b{color:var(--good)} .sect.st b{color:var(--a)} .sect.po b{color:var(--warn)}
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:16px}
 @media(min-width:620px){.grid{grid-template-columns:repeat(3,1fr);gap:14px}}
 @media(min-width:900px){.grid{grid-template-columns:repeat(4,1fr)}}
@@ -190,7 +200,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
   </div>
   <h1 class="brand">Face <span>Finder</span></h1>
   <div class="wait-pill" id="waitPill" role="status"><span class="dots"><i></i><i></i><i></i></span><b id="waitTxt">Please wait</b></div>
-  <p class="wait-note" id="waitNote">Getting everything ready. The first visit can take a little longer.</p>
+  <p class="wait-note" id="waitNote">Please wait until we load the photos and faces.</p>
   <p id="phase">Waking up the face engine…</p>
   <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i id="barFill"></i></div>
   <div class="pct" id="pct">0%</div>
@@ -244,6 +254,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
         Download all (zip)
       </button>
     </div>
+    <div class="chips" id="chips"></div>
     <div class="slider">
       <div class="lab"><span>Match strictness</span><b id="thrVal">0.45</b></div>
       <input id="thr" type="range" min="0.30" max="0.65" step="0.01" value="0.45" aria-label="Match strictness">
@@ -322,7 +333,7 @@ const el = {};
 async function init() {
   $('loadErr').hidden = true; $('retry').hidden = true; shownPct = 0; setProgress(0, 'Waking up the face engine…');
   $('waitPill').hidden = false; $('waitPill').classList.remove('ok'); $('waitTxt').textContent = 'Please wait'; $('waitNote').hidden = false;
-  $('waitNote').textContent = 'Getting everything ready. The first visit can take a little longer.';
+  $('waitNote').textContent = 'Please wait until we load the photos and faces.';
   ['s1', 's2', 's3', 's4'].forEach((s) => ($(s).className = ''));
   // gentle fake progress while the engine script downloads (size unknown to the browser)
   let fake = 0, alive = true; const tick = setInterval(() => { if (!alive) return; fake += (0.16 - fake) * 0.05; setProgress(fake); }, 120);
@@ -366,7 +377,7 @@ async function init() {
 $('retry').onclick = init;
 
 function showApp() {
-  for (const k of ['btnSelfie', 'btnPick', 'inSelfie', 'inPick', 'hero', 'actions', 'work', 'previewBox', 'canvas', 'msg', 'controls', 'thr', 'thrVal', 'count', 'countSub', 'btnZip', 'zipMsg', 'results', 'empty', 'btnMore', 'lightbox', 'lbImg', 'lbDl', 'lbClose', 'chip']) el[k] = $(k);
+  for (const k of ['btnSelfie', 'btnPick', 'inSelfie', 'inPick', 'hero', 'actions', 'work', 'previewBox', 'canvas', 'msg', 'controls', 'chips', 'thr', 'thrVal', 'count', 'countSub', 'btnZip', 'zipMsg', 'results', 'empty', 'btnMore', 'lightbox', 'lbImg', 'lbDl', 'lbClose', 'chip']) el[k] = $(k);
   el.chip.innerHTML = `<b>${index.photos.length.toLocaleString()}</b> photos · <b>${index.faceOf.length.toLocaleString()}</b> faces`;
   wire();
   $('loader').classList.add('out'); setTimeout(() => { $('loader').hidden = true; }, 600);
@@ -433,19 +444,45 @@ function computeDistances(q) {
 const url = (n) => CFG.photoDir + encodeURIComponent(n);
 const DL = '<svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg>';
 
-function renderMatches() {
+const CAT = {
+  ex: { label: 'Excellent', desc: 'Almost certainly you' },
+  st: { label: 'Strong', desc: 'Very likely you' },
+  po: { label: 'Possible', desc: 'Could be you – worth a look' },
+};
+const catOf = (d) => (d <= 0.35 ? 'ex' : d <= 0.45 ? 'st' : 'po');
+let allMatches = [], activeCat = 'all', lastCat = null, catCount = { ex: 0, st: 0, po: 0 };
+
+function renderChips() {
+  const items = [['all', 'All', allMatches.length], ['ex', 'Excellent', catCount.ex], ['st', 'Strong', catCount.st], ['po', 'Possible', catCount.po]];
+  el.chips.innerHTML = '';
+  for (const [k, label, n] of items) {
+    if (k !== 'all' && !n) continue;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chipbtn ' + k + (activeCat === k ? ' on' : '');
+    b.innerHTML = `${label} <em>${n}</em>`; b.onclick = () => { activeCat = k; renderMatches(true); }; el.chips.appendChild(b);
+  }
+}
+
+function renderMatches(keepFilter) {
   const th = parseFloat(el.thr.value); el.thrVal.textContent = th.toFixed(2);
-  matches = []; for (let p = 0; p < best.length; p++) if (best[p] <= th) matches.push({ p, d: best[p] });
-  matches.sort((a, b) => a.d - b.d);
+  allMatches = []; catCount = { ex: 0, st: 0, po: 0 };
+  for (let p = 0; p < best.length; p++) if (best[p] <= th) { allMatches.push({ p, d: best[p] }); catCount[catOf(best[p])]++; }
+  allMatches.sort((a, b) => a.d - b.d);
+  if (keepFilter !== true || (activeCat !== 'all' && !catCount[activeCat])) activeCat = 'all';
+  matches = activeCat === 'all' ? allMatches : allMatches.filter((m) => catOf(m.d) === activeCat);
+  renderChips();
   el.count.textContent = matches.length ? `${matches.length} photo${matches.length > 1 ? 's' : ''} found` : 'No matching photos';
-  el.countSub.textContent = matches.length ? 'sorted from best match' : '';
+  el.countSub.textContent = allMatches.length ? `${catCount.ex} excellent · ${catCount.st} strong · ${catCount.po} possible` + (th < 0.65 && !catCount.po ? ' · slide right to include Possible' : '') : '';
   el.btnZip.hidden = !matches.length; el.zipMsg.textContent = '';
-  el.empty.hidden = !!matches.length; el.results.innerHTML = ''; shown = 0; showMore();
+  el.empty.hidden = !!allMatches.length; el.results.innerHTML = ''; shown = 0; lastCat = null; showMore();
 }
 function showMore() {
   const frag = document.createDocumentFragment();
   matches.slice(shown, shown + CFG.pageSize).forEach((m, i) => {
-    const name = index.photos[m.p], cls = m.d <= 0.35 ? 'ex' : m.d <= 0.45 ? 'st' : 'po', lab = m.d <= 0.35 ? 'Excellent' : m.d <= 0.45 ? 'Strong' : 'Possible';
+    const name = index.photos[m.p], cls = catOf(m.d), lab = CAT[cls].label;
+    if (cls !== lastCat) {
+      lastCat = cls; const h = document.createElement('div'); h.className = 'sect ' + cls;
+      h.innerHTML = `<b>${CAT[cls].label}</b><span>${CAT[cls].desc}</span><em>${catCount[cls]}</em>`; frag.appendChild(h);
+    }
     const card = document.createElement('div'); card.className = 'card'; card.style.setProperty('--i', i);
     card.innerHTML = `<div class="thumb"><img loading="lazy" alt=""><span class="badge ${cls}">${lab}</span></div>
       <div class="meta"><div class="n"><div class="name"></div><div class="dist">distance ${m.d.toFixed(2)}</div></div><button class="dl" type="button">${DL}</button></div>`;
@@ -488,7 +525,7 @@ function wire() {
   el.btnPick.onclick = () => el.inPick.click();
   el.inSelfie.onchange = (e) => { handleFile(e.target.files[0]); e.target.value = ''; };
   el.inPick.onchange = (e) => { handleFile(e.target.files[0]); e.target.value = ''; };
-  el.thr.oninput = () => best && renderMatches();
+  el.thr.oninput = () => best && renderMatches(true);
   el.btnMore.onclick = showMore; el.btnZip.onclick = downloadZip;
   el.lbClose.onclick = closeLightbox; el.lightbox.onclick = (e) => { if (e.target === el.lightbox) closeLightbox(); };
   el.lbDl.onclick = () => lbName && downloadOne(lbName);
