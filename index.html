@@ -254,10 +254,6 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
         Download all (zip)
       </button>
     </div>
-    <div class="row" style="margin:10px 0 2px;gap:10px;justify-content:flex-start;flex-wrap:wrap">
-      <button id="btnAdd" class="btn sm" type="button">+ Add another selfie (more accurate)</button>
-      <input id="inAdd" type="file" accept="image/*" capture="user" hidden>
-    </div>
     <div class="chips" id="chips"></div>
     <div class="slider">
       <div class="lab"><span>Match strictness</span><b id="thrVal">0.45</b></div>
@@ -289,7 +285,7 @@ const CFG = {
   modelsUrl: 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model/',
   maxDim: 800, threshold: 0.45, pageSize: 48, indexGuessBytes: 9.9e6,
 };
-const MODEL_FILES = [['ssd_mobilenetv1_model.bin', 5616957], ['tiny_face_detector_model.bin', 193321], ['face_landmark_68_model.bin', 356840], ['face_recognition_model.bin', 6444032]];
+const MODEL_FILES = [['tiny_face_detector_model.bin', 193321], ['face_landmark_68_model.bin', 356840], ['face_recognition_model.bin', 6444032]];
 const $ = (id) => document.getElementById(id);
 
 /* ============ loader UI ============ */
@@ -351,7 +347,7 @@ async function init() {
     for (const [f, sz] of MODEL_FILES) {
       await fetchBytes(CFG.modelsUrl + f, (g) => setProgress(0.16 + 0.28 * ((mDone + g) / mTotal)), sz); mDone += sz;
     }
-    await Promise.all([faceapi.nets.ssdMobilenetv1.loadFromUri(CFG.modelsUrl), faceapi.nets.tinyFaceDetector.loadFromUri(CFG.modelsUrl), faceapi.nets.faceLandmark68Net.loadFromUri(CFG.modelsUrl), faceapi.nets.faceRecognitionNet.loadFromUri(CFG.modelsUrl)]);
+    await Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(CFG.modelsUrl), faceapi.nets.faceLandmark68Net.loadFromUri(CFG.modelsUrl), faceapi.nets.faceRecognitionNet.loadFromUri(CFG.modelsUrl)]);
     stepState(2, 'done'); setProgress(0.44);
 
     // --- photo & face index ---
@@ -360,7 +356,6 @@ async function init() {
     setProgress(0.9, 'Reading the face library…'); await sleep(30);
     const j = JSON.parse(new TextDecoder().decode(bytes));
     index = { photos: j.photos, faceOf: Int32Array.from(j.faceOf), v: Float32Array.from(j.v), dim: j.dim };
-    index.nFaces = new Int32Array(index.photos.length); for (const p of index.faceOf) index.nFaces[p]++;
     $('cwP').classList.remove('wait'); $('cwF').classList.remove('wait');
     countUp($('cPhotos'), index.photos.length); countUp($('cFaces'), index.faceOf.length);
     stepState(3, 'done');
@@ -382,7 +377,7 @@ async function init() {
 $('retry').onclick = init;
 
 function showApp() {
-  for (const k of ['btnSelfie', 'btnPick', 'inSelfie', 'inPick', 'hero', 'actions', 'work', 'previewBox', 'canvas', 'msg', 'controls', 'chips', 'thr', 'thrVal', 'count', 'countSub', 'btnZip', 'zipMsg', 'results', 'empty', 'btnMore', 'lightbox', 'lbImg', 'lbDl', 'lbClose', 'chip', 'btnAdd', 'inAdd']) el[k] = $(k);
+  for (const k of ['btnSelfie', 'btnPick', 'inSelfie', 'inPick', 'hero', 'actions', 'work', 'previewBox', 'canvas', 'msg', 'controls', 'chips', 'thr', 'thrVal', 'count', 'countSub', 'btnZip', 'zipMsg', 'results', 'empty', 'btnMore', 'lightbox', 'lbImg', 'lbDl', 'lbClose', 'chip']) el[k] = $(k);
   el.chip.innerHTML = `<b>${index.photos.length.toLocaleString()}</b> photos · <b>${index.faceOf.length.toLocaleString()}</b> faces`;
   wire();
   $('loader').classList.add('out'); setTimeout(() => { $('loader').hidden = true; }, 600);
@@ -428,33 +423,16 @@ function enhance(c) {
 async function detect(canvas) {
   const dark = lumStats(canvas) < 95;
   const srcs = dark ? [enhance(canvas), canvas] : [canvas, enhance(canvas)];   // dark picture? brighten it first
-  // SSD MobileNet is the same detector the photo scanner used, so selfie and library vectors are made the same way
-  const attempts = [() => new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 }), () => new faceapi.SsdMobilenetv1Options({ minConfidence: 0.3 }),
-    () => new faceapi.TinyFaceDetectorOptions({ inputSize: 608, scoreThreshold: 0.3 })];
-  for (const mk of attempts) for (const src of srcs) {
-    const f = await faceapi.detectAllFaces(src, mk()).withFaceLandmarks().withFaceDescriptors();
+  for (const thr of [0.4, 0.3]) for (const src of srcs) for (const inputSize of [416, 608]) {
+    const o = new faceapi.TinyFaceDetectorOptions({ inputSize, scoreThreshold: thr });
+    const f = await faceapi.detectAllFaces(src, o).withFaceLandmarks().withFaceDescriptors();
     if (f.length) return f;
   }
   return [];
 }
-/* ---- more stable face vector: average the picture and its mirror image ---- */
-function mirrored(c) { const f = document.createElement('canvas'); f.width = c.width; f.height = c.height; const x = f.getContext('2d'); x.translate(c.width, 0); x.scale(-1, 1); x.drawImage(c, 0, 0); return f; }
-const vnorm = (a) => Math.sqrt(a.reduce((s, x) => s + x * x, 0));
-function combine(list) {
-  const out = new Float32Array(128), n = list.length;
-  for (const d of list) for (let k = 0; k < 128; k++) out[k] += d[k] / n;
-  const target = list.reduce((s, d) => s + vnorm(d), 0) / n, on = vnorm(out) || 1;
-  for (let k = 0; k < 128; k++) out[k] *= target / on; return out;
-}
-async function faceVector(canvas, face) {
-  const list = [Array.from(face.descriptor)];
-  try { const f2 = await detect(mirrored(canvas)); if (f2.length) { f2.sort((a, b) => b.detection.box.area - a.detection.box.area); list.push(Array.from(f2[0].descriptor)); } } catch {}
-  return combine(list);
-}
 function setMsg(t, bad) { el.msg.textContent = t || ''; el.msg.classList.toggle('bad', !!bad); }
 
-let queries = [];                                   // face vectors of every selfie used in this search
-async function handleFile(file, add = false) {
+async function handleFile(file) {
   if (!file || !index || !modelsReady) return;
   el.work.hidden = false; el.controls.hidden = true; el.results.innerHTML = ''; el.empty.hidden = true; el.btnMore.hidden = true;
   el.hero.hidden = true; el.previewBox.classList.add('scanning'); setMsg('Scanning your face…');
@@ -470,35 +448,22 @@ async function handleFile(file, add = false) {
     ctx.lineWidth = Math.max(3, el.canvas.width / 140); ctx.strokeStyle = '#38d5ff'; ctx.shadowColor = '#38d5ff'; ctx.shadowBlur = 14;
     ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(b.x, b.y, b.width, b.height, 14); else ctx.rect(b.x, b.y, b.width, b.height); ctx.stroke();
     setMsg(`Searching ${index.photos.length.toLocaleString()} photos…`); await sleep(450);
-    const vec = await faceVector(el.canvas, f);
-    if (add && queries.length) queries.push(vec); else queries = [vec];
-    computeDistances(combine(queries));
+    computeDistances(f.descriptor);
     el.previewBox.classList.remove('scanning');
-    el.controls.hidden = false; activeCat = 'all'; renderMatches();
-    setMsg((queries.length > 1 ? `Using ${queries.length} photos of you for a more accurate match. ` : '') + (faces.length > 1 ? `${faces.length} faces in the picture, using the largest one.` : ''));
+    el.controls.hidden = false; renderMatches();
+    setMsg(faces.length > 1 ? `${faces.length} faces in the picture, using the largest one.` : '');
     el.controls.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) { console.error(e); el.previewBox.classList.remove('scanning'); setMsg(e.message || 'Something went wrong', true); }
 }
 
 /* ============ matching ============ */
 function computeDistances(q) {
-  const { v, faceOf, photos, dim, nFaces } = index, n = faceOf.length;
-  const dq = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
+  const { v, faceOf, photos, dim } = index;
+  best = new Float32Array(photos.length).fill(9);
+  for (let i = 0, n = faceOf.length; i < n; i++) {
     let s = 0; const o = i * dim;
     for (let k = 0; k < dim; k++) { const d = v[o + k] - q[k]; s += d * d; }
-    dq[i] = Math.sqrt(s);
-  }
-  // refine: average the faces that are clearly you (in uncrowded photos) and also compare against that average
-  const c = new Float32Array(dim); let cn = 0;
-  for (let i = 0; i < n; i++) if (dq[i] < 0.38 && nFaces[faceOf[i]] <= 12) { const o = i * dim; for (let k = 0; k < dim; k++) c[k] += v[o + k]; cn++; }
-  const useC = cn >= 3; if (useC) for (let k = 0; k < dim; k++) c[k] /= cn;
-  best = new Float32Array(photos.length).fill(9);
-  for (let i = 0; i < n; i++) {
-    let d = dq[i];
-    if (useC) { let s = 0; const o = i * dim; for (let k = 0; k < dim; k++) { const t = v[o + k] - c[k]; s += t * t; } d = 0.5 * d + 0.5 * Math.sqrt(s); }
-    const p = faceOf[i]; d += 0.012 * Math.log2(nFaces[p]);          // big crowds give more chance matches, so ask for slightly better proof
-    if (d < best[p]) best[p] = d;
+    const d = Math.sqrt(s), p = faceOf[i]; if (d < best[p]) best[p] = d;
   }
 }
 const url = (n) => CFG.photoDir + encodeURIComponent(n);
@@ -586,9 +551,7 @@ function wire() {
   el.inSelfie.onchange = (e) => { handleFile(e.target.files[0]); e.target.value = ''; };
   el.inPick.onchange = (e) => { handleFile(e.target.files[0]); e.target.value = ''; };
   el.thr.oninput = () => best && renderMatches(true);
-  el.btnMore.onclick = showMore;
-  el.btnAdd.onclick = () => el.inAdd.click();
-  el.inAdd.onchange = (e) => { handleFile(e.target.files[0], true); e.target.value = ''; }; el.btnZip.onclick = downloadZip;
+  el.btnMore.onclick = showMore; el.btnZip.onclick = downloadZip;
   el.lbClose.onclick = closeLightbox; el.lightbox.onclick = (e) => { if (e.target === el.lightbox) closeLightbox(); };
   el.lbDl.onclick = () => lbName && downloadOne(lbName);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLightbox(); });
